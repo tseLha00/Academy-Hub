@@ -48,15 +48,26 @@ class TrainingManagementServiceTest {
 
         TrainingDetailsResponse response = managementService.createTraining(
                 learner.getId(),
-                new CreateTrainingRequest("  Java Practice  ", Set.of())
+                new CreateTrainingRequest(
+                        "  Java Practice  ",
+                        "Build practical Java skills",
+                        Set.of()
+                )
         );
 
         entityManager.flush();
         entityManager.clear();
 
         assertEquals("Java Practice", response.name());
+        assertEquals("Build practical Java skills", response.description());
         assertEquals(learner.getId(), response.createdById());
         assertEquals(List.of(learner.getId()), response.learnerIds());
+        assertEquals(
+                "Build practical Java skills",
+                trainingRepository.findById(response.trainingId())
+                        .orElseThrow()
+                        .getDescription()
+        );
 
         List<TrainingAssignment> assignments = assignmentRepository
                 .findAllWithTrainingByLearnerId(learner.getId());
@@ -70,6 +81,26 @@ class TrainingManagementServiceTest {
     }
 
     @Test
+    void learnerCanCreateTrainingWithoutDescription() {
+        User learner = persistUser("Learner Without Description", Role.LEARNER);
+
+        TrainingDetailsResponse response = managementService.createTraining(
+                learner.getId(),
+                new CreateTrainingRequest("Java Practice", null, Set.of())
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertNull(response.description());
+        assertEquals(learner.getId(), response.createdById());
+        assertEquals(List.of(learner.getId()), response.learnerIds());
+        assertNull(trainingRepository.findById(response.trainingId())
+                .orElseThrow()
+                .getDescription());
+    }
+
+    @Test
     void adminCreatesTrainingAssignedToSelectedLearners() {
         User admin = persistUser("Creation Admin", Role.ADMIN);
         User learnerA = persistUser("Selected A", Role.LEARNER);
@@ -79,6 +110,7 @@ class TrainingManagementServiceTest {
                 admin.getId(),
                 new CreateTrainingRequest(
                         "Shared Training",
+                        null,
                         Set.of(learnerA.getId(), learnerB.getId())
                 )
         );
@@ -112,7 +144,7 @@ class TrainingManagementServiceTest {
 
         TrainingDetailsResponse response = managementService.createTraining(
                 admin.getId(),
-                new CreateTrainingRequest("Unassigned Training", Set.of())
+                new CreateTrainingRequest("Unassigned Training", null, Set.of())
         );
 
         entityManager.flush();
@@ -135,6 +167,7 @@ class TrainingManagementServiceTest {
                         learner.getId(),
                         new CreateTrainingRequest(
                                 "Forbidden Assignment",
+                                null,
                                 Set.of(other.getId())
                         )
                 )
@@ -155,6 +188,7 @@ class TrainingManagementServiceTest {
                         admin.getId(),
                         new CreateTrainingRequest(
                                 "Invalid Assignment",
+                                null,
                                 Set.of(otherAdmin.getId())
                         )
                 )
@@ -179,6 +213,7 @@ class TrainingManagementServiceTest {
                         admin.getId(),
                         new CreateTrainingRequest(
                                 "Missing Learner",
+                                null,
                                 Set.of(missingId)
                         )
                 )
@@ -195,7 +230,7 @@ class TrainingManagementServiceTest {
                 ConstraintViolationException.class,
                 () -> managementService.createTraining(
                         learner.getId(),
-                        new CreateTrainingRequest("   ", Set.of())
+                        new CreateTrainingRequest("   ", null, Set.of())
                 )
         );
     }
@@ -208,7 +243,7 @@ class TrainingManagementServiceTest {
                 ConstraintViolationException.class,
                 () -> managementService.createTraining(
                         learner.getId(),
-                        new CreateTrainingRequest("a".repeat(201), Set.of())
+                        new CreateTrainingRequest("a".repeat(201), null, Set.of())
                 )
         );
     }
@@ -219,13 +254,20 @@ class TrainingManagementServiceTest {
 
         TrainingDetailsResponse created = managementService.createTraining(
                 learner.getId(),
-                new CreateTrainingRequest("Original Name", Set.of())
+                new CreateTrainingRequest(
+                        "Original Name",
+                        "Initial description",
+                        Set.of()
+                )
         );
 
         managementService.updateTraining(
                 learner.getId(),
                 created.trainingId(),
-                new UpdateTrainingRequest("  Updated Name  ")
+                new UpdateTrainingRequest(
+                        "  Updated Name  ",
+                        "Updated description"
+                )
         );
 
         entityManager.flush();
@@ -236,7 +278,21 @@ class TrainingManagementServiceTest {
                 .orElseThrow();
 
         assertEquals("Updated Name", updated.getName());
+        assertEquals("Updated description", updated.getDescription());
         assertEquals(learner.getId(), updated.getCreatedBy().getId());
+
+        managementService.updateTraining(
+                learner.getId(),
+                created.trainingId(),
+                new UpdateTrainingRequest("Updated Name", "")
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertNull(trainingRepository.findById(created.trainingId())
+                .orElseThrow()
+                .getDescription());
     }
 
     @Test
@@ -249,6 +305,7 @@ class TrainingManagementServiceTest {
                 admin.getId(),
                 new CreateTrainingRequest(
                         "Original Shared Name",
+                        "Initial shared description",
                         Set.of(learnerA.getId(), learnerB.getId())
                 )
         );
@@ -273,7 +330,7 @@ class TrainingManagementServiceTest {
         managementService.updateTraining(
                 admin.getId(),
                 created.trainingId(),
-                new UpdateTrainingRequest("Updated Shared Name")
+                new UpdateTrainingRequest("Updated Shared Name", null)
         );
 
         entityManager.flush();
@@ -289,8 +346,71 @@ class TrainingManagementServiceTest {
 
         assertEquals("Updated Shared Name", updatedA.getTraining().getName());
         assertEquals("Updated Shared Name", updatedB.getTraining().getName());
+        assertEquals(
+                "Initial shared description",
+                updatedA.getTraining().getDescription()
+        );
         assertEquals(completedAt, updatedA.getCompletedAt());
         assertFalse(updatedB.isCompleted());
+    }
+
+    @Test
+    void adminCannotEditDescriptionOfTrainingCreatedByLearner() {
+        User owner = persistUser("Description Owner", Role.LEARNER);
+        User admin = persistUser("Description Admin", Role.ADMIN);
+
+        TrainingDetailsResponse created = managementService.createTraining(
+                owner.getId(),
+                new CreateTrainingRequest(
+                        "Original Name",
+                        "Owner description",
+                        Set.of()
+                )
+        );
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> managementService.updateTraining(
+                        admin.getId(),
+                        created.trainingId(),
+                        new UpdateTrainingRequest(
+                                "Changed Name",
+                                "Admin description"
+                        )
+                )
+        );
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        Training training = trainingRepository.findById(created.trainingId())
+                .orElseThrow();
+        assertEquals("Original Name", training.getName());
+        assertEquals("Owner description", training.getDescription());
+    }
+
+    @Test
+    void adminCanRenameLearnerTrainingWhenDescriptionIsUnchanged() {
+        User owner = persistUser("Description Owner", Role.LEARNER);
+        User admin = persistUser("Description Admin", Role.ADMIN);
+
+        TrainingDetailsResponse created = managementService.createTraining(
+                owner.getId(),
+                new CreateTrainingRequest(
+                        "Original Name",
+                        "Owner description",
+                        Set.of()
+                )
+        );
+
+        managementService.updateTraining(
+                admin.getId(),
+                created.trainingId(),
+                new UpdateTrainingRequest("Changed Name", "Owner description")
+        );
+
+        Training training = trainingRepository.findById(created.trainingId())
+                .orElseThrow();
+        assertEquals("Changed Name", training.getName());
+        assertEquals("Owner description", training.getDescription());
     }
 
     @Test
@@ -300,7 +420,7 @@ class TrainingManagementServiceTest {
 
         TrainingDetailsResponse created = managementService.createTraining(
                 owner.getId(),
-                new CreateTrainingRequest("Original Name", Set.of())
+                new CreateTrainingRequest("Original Name", null, Set.of())
         );
 
         ResponseStatusException exception = assertThrows(
@@ -308,7 +428,7 @@ class TrainingManagementServiceTest {
                 () -> managementService.updateTraining(
                         other.getId(),
                         created.trainingId(),
-                        new UpdateTrainingRequest("Unauthorized Name")
+                        new UpdateTrainingRequest("Unauthorized Name", null)
                 )
         );
 
@@ -327,7 +447,7 @@ class TrainingManagementServiceTest {
 
         TrainingDetailsResponse created = managementService.createTraining(
                 learner.getId(),
-                new CreateTrainingRequest("Original Name", Set.of())
+                new CreateTrainingRequest("Original Name", null, Set.of())
         );
 
         assertThrows(
@@ -335,7 +455,7 @@ class TrainingManagementServiceTest {
                 () -> managementService.updateTraining(
                         learner.getId(),
                         created.trainingId(),
-                        new UpdateTrainingRequest("   ")
+                        new UpdateTrainingRequest("   ", null)
                 )
         );
     }
@@ -351,6 +471,7 @@ class TrainingManagementServiceTest {
                 admin.getId(),
                 new CreateTrainingRequest(
                         "Assignment Changes",
+                        null,
                         Set.of(retained.getId(), removed.getId())
                 )
         );
@@ -416,6 +537,7 @@ class TrainingManagementServiceTest {
                 admin.getId(),
                 new CreateTrainingRequest(
                         "Reassignment",
+                        null,
                         Set.of(learner.getId())
                 )
         );
@@ -465,7 +587,7 @@ class TrainingManagementServiceTest {
 
         TrainingDetailsResponse created = managementService.createTraining(
                 learner.getId(),
-                new CreateTrainingRequest("Personal Training", Set.of())
+                new CreateTrainingRequest("Personal Training", null, Set.of())
         );
 
         ResponseStatusException exception = assertThrows(
@@ -489,6 +611,7 @@ class TrainingManagementServiceTest {
                 admin.getId(),
                 new CreateTrainingRequest(
                         "Preserved Assignments",
+                        null,
                         Set.of(learner.getId())
                 )
         );
@@ -525,6 +648,7 @@ class TrainingManagementServiceTest {
                 admin.getId(),
                 new CreateTrainingRequest(
                         "Training To Delete",
+                        null,
                         Set.of(learner.getId())
                 )
         );
@@ -560,7 +684,7 @@ class TrainingManagementServiceTest {
 
         TrainingDetailsResponse created = managementService.createTraining(
                 learner.getId(),
-                new CreateTrainingRequest("Assigned Personal Training", Set.of())
+                new CreateTrainingRequest("Assigned Personal Training", null, Set.of())
         );
 
         ResponseStatusException exception = assertThrows(
@@ -588,7 +712,7 @@ class TrainingManagementServiceTest {
 
         TrainingDetailsResponse created = managementService.createTraining(
                 learner.getId(),
-                new CreateTrainingRequest("Unassigned Personal Training", Set.of())
+                new CreateTrainingRequest("Unassigned Personal Training", null, Set.of())
         );
 
         managementService.updateAssignments(
@@ -618,7 +742,7 @@ class TrainingManagementServiceTest {
 
         TrainingDetailsResponse created = managementService.createTraining(
                 admin.getId(),
-                new CreateTrainingRequest("Protected Training", Set.of())
+                new CreateTrainingRequest("Protected Training", null, Set.of())
         );
 
         ResponseStatusException exception = assertThrows(
