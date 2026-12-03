@@ -388,6 +388,32 @@ class TrainingManagementServiceTest {
     }
 
     @Test
+    void adminCanRenameLearnerTrainingWhenDescriptionIsUnchanged() {
+        User owner = persistUser("Description Owner", Role.LEARNER);
+        User admin = persistUser("Description Admin", Role.ADMIN);
+
+        TrainingDetailsResponse created = managementService.createTraining(
+                owner.getId(),
+                new CreateTrainingRequest(
+                        "Original Name",
+                        "Owner description",
+                        Set.of()
+                )
+        );
+
+        managementService.updateTraining(
+                admin.getId(),
+                created.trainingId(),
+                new UpdateTrainingRequest("Changed Name", "Owner description")
+        );
+
+        Training training = trainingRepository.findById(created.trainingId())
+                .orElseThrow();
+        assertEquals("Changed Name", training.getName());
+        assertEquals("Owner description", training.getDescription());
+    }
+
+    @Test
     void learnerCannotRenameAnotherUsersTraining() {
         User owner = persistUser("Original Creator", Role.LEARNER);
         User other = persistUser("Other Editor", Role.LEARNER);

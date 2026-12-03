@@ -21,6 +21,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.Set;
 
@@ -144,18 +145,22 @@ public class TrainingManagementService {
             );
         }
 
-        if (request.description() != null && !isCreator) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Only the training creator can edit its description"
-            );
+        String description = request.description();
+        if (request.description() != null) {
+            description = request.description().isBlank()
+                    ? null
+                    : request.description();
+            if (!isCreator && !Objects.equals(description, training.getDescription())) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "Only the training creator can edit its description"
+                );
+            }
         }
 
         training.rename(request.name().strip());
-        if (request.description() != null) {
-            training.updateDescription(
-                    request.description().isBlank() ? null : request.description()
-            );
+        if (isCreator && request.description() != null) {
+            training.updateDescription(description);
         }
     }
 
