@@ -8,6 +8,10 @@ public record AuthenticatedUserResponse(
         String firstName,
         String lastName,
         String fullName,
-        Role role
+        Role role,
+        String email,
+        String location,
+        String profession,
+        Integer apprenticeshipYear
 ) {
 }

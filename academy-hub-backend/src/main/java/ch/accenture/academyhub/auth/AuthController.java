@@ -1,5 +1,7 @@
 package ch.accenture.academyhub.auth;
 
+import ch.accenture.academyhub.entity.User;
+import ch.accenture.academyhub.repository.UserRepository;
 import ch.accenture.academyhub.security.AcademyUserPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -31,13 +33,16 @@ public class AuthController {
 
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
+    private final UserRepository userRepository;
 
     public AuthController(
             AuthenticationManager authenticationManager,
-            SecurityContextRepository securityContextRepository
+            SecurityContextRepository securityContextRepository,
+            UserRepository userRepository
     ) {
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
+        this.userRepository = userRepository;
     }
 
     @GetMapping("/csrf")
@@ -94,14 +99,26 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
-    private AuthenticatedUserResponse toResponse(AcademyUserPrincipal principal) {
+    private AuthenticatedUserResponse toResponse(
+            AcademyUserPrincipal principal
+    ) {
+        User user = userRepository.findById(principal.getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "User account no longer exists"
+                ));
+
         return new AuthenticatedUserResponse(
-                principal.getId(),
-                principal.getUsername(),
-                principal.getFirstName(),
-                principal.getLastName(),
-                principal.getFullName(),
-                principal.getRole()
+                user.getId(),
+                user.getUsername(),
+                user.getFirstName(),
+                user.getLastName(),
+                user.getFullName(),
+                user.getRole(),
+                user.getEmail(),
+                user.getLocation(),
+                user.getProfession(),
+                user.getApprenticeshipYear()
         );
     }
 }
