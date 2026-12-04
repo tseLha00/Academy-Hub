@@ -1,6 +1,8 @@
 package ch.accenture.academyhub.auth;
 
 import ch.accenture.academyhub.entity.Role;
+import ch.accenture.academyhub.entity.User;
+import ch.accenture.academyhub.repository.UserRepository;
 import ch.accenture.academyhub.security.AcademyUserPrincipal;
 import org.springframework.mock.web.MockHttpSession;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +17,8 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -24,12 +28,19 @@ class AuthControllerTest {
     private AuthenticationManager authenticationManager;
     private SecurityContextRepository securityContextRepository;
     private AuthController controller;
+    private UserRepository userRepository;
 
     @BeforeEach
     void setUp() {
         authenticationManager = mock(AuthenticationManager.class);
         securityContextRepository = mock(SecurityContextRepository.class);
-        controller = new AuthController(authenticationManager, securityContextRepository);
+        userRepository = mock(UserRepository.class);
+
+        controller = new AuthController(
+                authenticationManager,
+                securityContextRepository,
+                userRepository
+        );
     }
 
     @Test
@@ -45,6 +56,12 @@ class AuthControllerTest {
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
+
+        User admin = mock(User.class);
+        when(admin.getId()).thenReturn(7L);
+        when(admin.getUsername()).thenReturn("admin.one");
+        when(admin.getRole()).thenReturn(Role.ADMIN);
+        when(userRepository.findById(7L)).thenReturn(Optional.of(admin));
 
         AuthenticatedUserResponse result = controller.login(
                 new LoginRequest("ADMIN.ONE", "correct-password"), request, response
@@ -86,5 +103,58 @@ class AuthControllerTest {
         controller.logout(request);
 
         assertTrue(session.isInvalid());
+    }
+
+    @Test
+    void currentUserReturnsProfileInformation() {
+        AcademyUserPrincipal principal = new AcademyUserPrincipal(
+                4L, "test.learner", "hash",
+                "Test", "Learner", Role.LEARNER
+        );
+
+        User learner = new User(
+                "Test", "Learner", Role.LEARNER,
+                "test.learner", "hash"
+        );
+        learner.updateProfile(
+                "learner@example.com",
+                "Zurich",
+                "Application Development",
+                4
+        );
+
+        when(userRepository.findById(4L))
+                .thenReturn(Optional.of(learner));
+
+        AuthenticatedUserResponse result = controller.currentUser(principal);
+
+        assertEquals("Test Learner", result.fullName());
+        assertEquals("learner@example.com", result.email());
+        assertEquals("Zurich", result.location());
+        assertEquals("Application Development", result.profession());
+        assertEquals(4, result.apprenticeshipYear());
+    }
+
+    @Test
+    void currentUserAllowsMissingOptionalProfileInformation() {
+        AcademyUserPrincipal principal = new AcademyUserPrincipal(
+                7L, "admin.one", "hash",
+                "Admin", "One", Role.ADMIN
+        );
+
+        User admin = new User(
+                "Admin", "One", Role.ADMIN,
+                "admin.one", "hash"
+        );
+
+        when(userRepository.findById(7L))
+                .thenReturn(Optional.of(admin));
+
+        AuthenticatedUserResponse result = controller.currentUser(principal);
+
+        assertNull(result.email());
+        assertNull(result.location());
+        assertNull(result.profession());
+        assertNull(result.apprenticeshipYear());
     }
 }
