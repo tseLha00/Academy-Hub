@@ -16,6 +16,7 @@ A central web application for Academy learners and admins to manage training act
   - [Start the Frontend](#start-the-frontend)
   - [Verify the Setup](#verify-the-setup)
   - [Local Demo Accounts](#local-demo-accounts)
+  - [Provision a Local Account](#provision-a-local-account)
 - [API Documentation](#api-documentation)
 - [Running Tests](#running-tests)
 - [Data Model](#data-model)
@@ -25,9 +26,9 @@ A central web application for Academy learners and admins to manage training act
 
 ## Project Overview
 
-Learners retrieve assigned trainings, update individual percentage progress, complete assignments, and exchange comments with admins. Admins create and rename trainings, manage assignments, delete trainings, and retrieve individual learners' assignments. Authentication uses server-side sessions and role-based access.
+Academy Hub brings learner training information and administration into one application. The backend supports session-based authentication, learner-specific training assignments, training management and assignment comments. The frontend foundation provides the shared application layout and navigation.
 
-This describes the supplied backend. Descriptions, learner-training approval, and replacing percentages with statuses and estimates are separate planned changes. Current HTTP training-management routes are admin-only. Mockups can represent features that are not yet implemented.
+Features under development include training descriptions, approval requests, and learner-managed learning statuses and dates. Availability depends on the branch and merged changes. Use Swagger UI for the endpoints supported by your running backend; mockups may show planned functionality.
 
 ## Technology Stack
 
@@ -42,7 +43,7 @@ This describes the supplied backend. Descriptions, learner-training approval, an
 | Build | Maven Wrapper |
 | API documentation | Springdoc OpenAPI 3.2.0 / Swagger UI |
 | Backend tests | JUnit, Mockito, Spring Boot Test, MockMvc |
-| Frontend | Not included in the supplied repository snapshot |
+| Frontend | React, TypeScript, Vite |
 
 ## Repository Structure
 
@@ -52,11 +53,14 @@ Academy-Hub/
 ├── compose.yaml
 ├── .env.example
 ├── docs/
-│   ├── api.md
-│   ├── data-model/
-│   │   ├── academy-hub-data-model.drawio
-│   │   └── academy-hub-data-model.png
-│   └── TASK-*.md
+│   └── data-model/
+│       ├── academy-hub-data-model.drawio
+│       └── academy-hub-data-model.png
+├── academy-hub-frontend/
+│   ├── README.md
+│   ├── package.json
+│   ├── package-lock.json
+│   └── src/
 └── academy-hub-backend/
     ├── pom.xml
     ├── mvnw
@@ -77,7 +81,8 @@ Academy-Hub/
 - Repository access and Git.
 - JDK 21; check `java -version`.
 - Podman and a working Compose provider; check `podman --version` and `podman compose version`.
-- Internet access for Maven dependency downloads.
+- Node.js and npm matching the frontend requirements in [the frontend README](academy-hub-frontend/README.md).
+- Internet access for Maven and npm dependency downloads.
 - An IDE such as IntelliJ IDEA, or a terminal.
 
 Maven is supplied through the committed wrapper; no separate installation is needed.
@@ -173,9 +178,17 @@ Stop the application with `Ctrl+C`. From the root, `podman compose stop postgres
 
 ### Start the Frontend
 
-The supplied repository contains no frontend directory, `package.json`, or lockfile. Its dependency installation, startup, test, and build commands cannot yet be specified accurately.
+From the repository root, install the dependencies locked in the frontend lockfile:
 
-When frontend source is available, document its folder, supported Node version, package manager, scripts, environment variables, local URL, and proxy/CORS settings here. Browser integration must support backend session cookies and CSRF protection.
+```bash
+cd academy-hub-frontend
+npm ci
+npm run
+```
+
+`npm run` lists the scripts available in your checkout. Use the startup, test and build commands defined in `package.json` and documented in the [frontend README](academy-hub-frontend/README.md). Open the local address printed by the development server.
+
+Frontend requests must use the configured backend address, retain session cookies and supply CSRF tokens for state-changing operations. Check the frontend proxy/API configuration when connecting the login page to the backend.
 
 ### Verify the Setup
 
@@ -183,7 +196,7 @@ When frontend source is available, document its folder, supported Node version, 
 2. Confirm the backend starts without migration/schema errors.
 3. Open [Swagger UI](http://localhost:8080/swagger-ui.html).
 4. Execute `GET /api/auth/csrf`; expect a token and header name.
-5. Follow the [Swagger login walkthrough](docs/api.md#sign-in-through-swagger-ui).
+5. Follow the [Swagger login walkthrough](#sign-in-through-swagger-ui).
 6. Check `GET /api/auth/me` returns your signed-in account.
 
 Use the [local demo accounts](#local-demo-accounts) below if they exist in your local database.
@@ -199,7 +212,7 @@ These accounts are available in the existing demo database. They are for local d
 | `demo.admin` | `AcademyDemo2026!` | ADMIN |
 
 
-The supplied Flyway migrations do not seed these users. A fresh database may therefore have none of these accounts. Starting the backend against an existing database preserves its users; it does not prove they were created automatically. If the accounts are missing, follow [local account provisioning](docs/TASK-08-authentication.md#existing-user-records) or ask the backend owner to provision them. There is no demo seed command included yet.
+The supplied Flyway migrations do not seed these users. A fresh database may therefore have none of these accounts. Starting the backend against an existing database preserves its users; it does not prove they were created automatically. If the accounts are missing, follow [local account provisioning](#provision-a-local-account) or ask the backend owner to provision them. There is no demo seed command included yet.
 
 To check available accounts, run this in DBeaver connected to your local Academy Hub database:
 
@@ -209,18 +222,94 @@ FROM users
 ORDER BY id;
 ```
 
-Use the credentials through the [Swagger login flow](docs/api.md#sign-in-through-swagger-ui). Do not use these demo passwords for real accounts or deployed environments.
+Use the credentials through the [Swagger login flow](#sign-in-through-swagger-ui). Do not use these demo passwords for real accounts or deployed environments.
+
+### Provision a Local Account
+
+A user needs both a username and a BCrypt password hash to log in. Existing rows may have neither. There is currently no account-registration or demo-seeding command.
+
+Generate a hash locally with Spring Security's `BCryptPasswordEncoder` using strength 12. From `academy-hub-backend/`:
+
+macOS / Linux:
+
+```bash
+./mvnw -q dependency:build-classpath -Dmdep.outputFile=target/local-classpath.txt
+jshell --class-path "$(cat target/local-classpath.txt)"
+```
+
+Windows PowerShell:
+
+```powershell
+.\mvnw.cmd -q dependency:build-classpath -Dmdep.outputFile=target/local-classpath.txt
+jshell --class-path (Get-Content target/local-classpath.txt -Raw).Trim()
+```
+
+At the JShell prompt, use your chosen local development password:
+
+```java
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+new BCryptPasswordEncoder(12).encode("replace-with-your-local-password");
+/exit
+```
+
+Copy the resulting hash. In DBeaver, first identify the intended existing user with the account query above, then replace the placeholders below and update that row:
+
+```sql
+UPDATE users
+SET username = '<lowercase-username>',
+    password_hash = '<generated-BCrypt-hash>'
+WHERE id = <intended-user-id>;
+```
+
+Usernames must be unique and should be stored in lowercase, matching login normalisation. Do not store a plain-text password in `password_hash`. If the database has no users, ask the backend owner to create a development learner/admin appropriate to the current schema before provisioning credentials.
 
 ## API Documentation
 
-- [Swagger UI](http://localhost:8080/swagger-ui.html): endpoints, schemas, and interactive requests.
-- [OpenAPI JSON](http://localhost:8080/v3/api-docs).
-- [OpenAPI YAML](http://localhost:8080/v3/api-docs.yaml).
-- [API walkthrough](docs/api.md): login, CSRF, roles, and ID usage.
+| Resource | Local address |
+| --- | --- |
+| Swagger UI | http://localhost:8080/swagger-ui.html |
+| OpenAPI JSON | http://localhost:8080/v3/api-docs |
+| OpenAPI YAML | http://localhost:8080/v3/api-docs.yaml |
 
-Each teammate uses their own locally running Swagger UI; no shared Postman workspace is required. Localhost links work only while the backend is running.
+Swagger generates the endpoint and request/response reference from the backend. Each teammate uses their locally running instance; a shared Postman workspace is not required. Use the same hostname throughout rather than mixing `localhost` and `127.0.0.1`.
 
-Documentation can be read without login; business endpoints retain their security. Set `API_DOCS_ENABLED=false` and restart to disable documentation.
+Documentation is readable without login. Business endpoints retain authentication, role and ownership restrictions. Authentication uses a server-side session; passwords are stored as BCrypt hashes. Login and other state-changing requests require CSRF protection.
+
+### Sign in through Swagger UI
+
+1. Execute **Authentication > Get a CSRF token** (`GET /api/auth/csrf`).
+2. Copy `token` from the JSON response. The browser retains the matching cookie.
+3. Click **Authorize**, paste the token into **csrfToken**, authorise it and close the dialog.
+4. Leave **sessionCookie** empty. The browser manages `JSESSIONID` after login.
+5. Execute **Log in** with a local username and password.
+6. Execute `GET /api/auth/me` to verify your signed-in identity and role.
+
+Use the response-body token, not the raw `XSRF-TOKEN` cookie. The configured Spring Security handler returns a masked token; Swagger's automatic raw-cookie injection is disabled for this reason.
+
+### Test through Postman
+
+1. Send `GET /api/auth/csrf` and retain its cookies.
+2. Add the response's `token` as a request header using the returned `headerName` (normally `X-XSRF-TOKEN`).
+3. Send `POST /api/auth/login` with that header and a JSON body containing `username` and `password`.
+4. Retain the `JSESSIONID` cookie and send `GET /api/auth/me`.
+5. Include the CSRF header and matching cookies on subsequent state-changing requests.
+
+### Training requests and account switching
+
+- Learners retrieve their assignments using `GET /api/trainings`; an empty array is valid when none exist.
+- Use `trainingId` for operations whose route takes a training ID. Use `assignmentId` for assignment comments. These IDs are different.
+- Check Swagger for the routes and permissions available on your branch. The earlier `/api/dev` routes and `X-Dev-Actor-Id` header are no longer the authentication mechanism.
+- Admin assignment updates take the complete desired learner set. Removing a learner removes the assignment and its comments; retained assignments keep their learning information.
+- To switch accounts, execute `POST /api/auth/logout` with the authorised CSRF token. Obtain and authorise a fresh token before the next login.
+- On `403`, check both the CSRF token and the user's permissions. A CSRF token does not grant access rights.
+
+Use a local development database: interactive API requests can modify stored records.
+
+### Maintain or disable API documentation
+
+Update controller annotations and DTO validation when endpoint behaviour changes, and run `OpenApiDocumentationTest`. `OpenApiConfig` describes the session and CSRF security schemes; Spring Security enforces access.
+
+Set `API_DOCS_ENABLED=false` in the process environment or root `.env` and restart the backend to disable Swagger UI and the generated specifications.
 
 ## Running Tests
 
@@ -246,7 +335,7 @@ For documentation/security tests only:
 
 Integration tests use the configured datasource. Use a local development database. Reports are in `academy-hub-backend/target/surefire-reports/`; successful runs end in `BUILD SUCCESS` without failures/errors.
 
-Frontend test commands will be added once the actual frontend scripts and test runner are supplied.
+For frontend tests, run `npm run` from `academy-hub-frontend/` and use the test script defined in its `package.json`. See the [frontend README](academy-hub-frontend/README.md) for its test and build commands.
 
 ## Data Model
 
@@ -287,13 +376,11 @@ Use the IDE formatter and existing project conventions. Do not commit credential
 
 - [Issues](https://github.com/tseLha00/Academy-Hub/issues)
 - [Repository projects](https://github.com/tseLha00/Academy-Hub/projects): navigate to the team's board.
-- [API walkthrough](docs/api.md)
-- [Authentication notes](docs/TASK-08-authentication.md)
-- [Authenticated access notes](docs/TASK-09-authenticated-training-access.md)
-- [Completion notes](docs/TASK-10-training-completion.md)
-- [Progress notes](docs/TASK-11-training-progress.md)
+- [Frontend setup and scripts](academy-hub-frontend/README.md)
+- [Editable data model](docs/data-model/academy-hub-data-model.drawio)
+- [Swagger UI](http://localhost:8080/swagger-ui.html)
 
-Add the approved mockup URL and direct project-board URL when supplied. Historical task notes describe their implementation stage; current code and generated API documentation take precedence if details differ.
+Add the approved Figma link and direct project-board URL when available. Keep project setup and API usage instructions in this README; use Swagger for endpoint details and GitHub issues/PRs for task history.
 
 ## Troubleshooting
 
@@ -314,6 +401,6 @@ Add the approved mockup URL and direct project-board URL when supplied. Historic
 | Swagger 401 | Check documentation paths are permitted in updated `SecurityConfig` and restart. |
 | Business API 401 | Sign in and retain the session cookie using the same hostname. |
 | Business API 403 | Check role/ownership and authorise a fresh response-body CSRF token. |
-| Frontend cannot reach API | Check actual API URL, proxy/CORS, cookies, and CSRF once frontend configuration is available. |
+| Frontend cannot reach API | Check actual API URL, proxy/CORS, cookies, and CSRF in the frontend configuration. |
 
 Do not delete the PostgreSQL volume as a routine troubleshooting step: it contains the local database.
