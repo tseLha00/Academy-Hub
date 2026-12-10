@@ -12,6 +12,8 @@ public record CreateTrainingRequest(
         @NotBlank
         @Size(max = 200)
         String name,
+        @Size(max = 500)
+        String description,
 
         @NotNull
         Set<@NotNull @Positive Long> learnerIds
