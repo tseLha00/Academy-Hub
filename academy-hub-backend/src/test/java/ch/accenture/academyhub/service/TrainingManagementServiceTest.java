@@ -249,6 +249,27 @@ class TrainingManagementServiceTest {
     }
 
     @Test
+    void rejectsDescriptionsOver500CharactersOnCreateAndUpdate() {
+        String description = "a".repeat(501);
+
+        assertThrows(
+                ConstraintViolationException.class,
+                () -> managementService.createTraining(
+                        1L,
+                        new CreateTrainingRequest("Training", description, Set.of())
+                )
+        );
+        assertThrows(
+                ConstraintViolationException.class,
+                () -> managementService.updateTraining(
+                        1L,
+                        1L,
+                        new UpdateTrainingRequest("Training", description)
+                )
+        );
+    }
+
+    @Test
     void learnerCanRenameTheirOwnTraining() {
         User learner = persistUser("Training Owner", Role.LEARNER);
 
