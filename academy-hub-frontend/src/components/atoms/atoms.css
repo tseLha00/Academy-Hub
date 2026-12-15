@@ -1,0 +1,247 @@
+/* Button - Base */
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 20px;
+    min-height: 40px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    cursor: pointer;
+    transition: background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+/* Primary Button */
+
+.btn--primary {
+    background-color: #7500c0;
+    border-color: #7500c0;
+    color: #ffffff;
+}
+
+.btn--primary:hover:not(:disabled) {
+    background-color: #6200a3;
+    border-color: #6200a3;
+}
+
+.btn--primary:active:not(:disabled) {
+    background-color: #500085;
+}
+
+/* Secondary Button */
+
+.btn--secondary {
+    background-color: transparent;
+    border-color: #b39ddb;
+    color: #241b35;
+}
+
+.btn--secondary:hover:not(:disabled) {
+    background-color: #eee5fa;
+    border-color: #7500c0;
+}
+
+.btn--secondary:active:not(:disabled) {
+    background-color: #e4d5f5;
+}
+
+/* Danger Button */
+
+.btn--danger {
+    background-color: #dc2626;
+    border-color: #dc2626;
+    color: #ffffff;
+}
+
+.btn--danger:hover:not(:disabled) {
+    background-color: #b91c1c;
+    border-color: #b91c1c;
+}
+
+.btn--danger:active:not(:disabled) {
+    background-color: #991b1b;
+}
+
+/* Disabled State */
+
+.btn:disabled {
+    background-color: #e5e2eb;
+    border-color: #e5e2eb;
+    color: #918b9c;
+    cursor: not-allowed;
+}
+
+/* Keyboard Focus State */
+
+.btn:focus-visible {
+    outline: 2px solid #7500c0;
+    outline-offset: 3px;
+}
+
+
+/* Text Input - Wrapper */
+
+.text-input-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+}
+
+/* Text Input - Label */
+
+.text-input-label {
+    font-size: 14px;
+    font-weight: 500;
+    color: #241b35;
+}
+
+.text-input-required {
+    color: #dc2626;
+}
+
+/* Text Input - Base */
+
+.text-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 40px;
+    padding: 10px 12px;
+    border: 1px solid #d8d3e0;
+    border-radius: 8px;
+    background-color: #ffffff;
+    color: #241b35;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    transition: border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.text-input::placeholder {
+    color: #918b9c;
+}
+
+/* Hover State */
+
+.text-input:hover:not(:disabled) {
+    border-color: #b39ddb;
+}
+
+/* Focus State */
+
+.text-input:focus {
+    outline: none;
+    border-color: #7500c0;
+    box-shadow: 0 0 0 3px rgba(117, 0, 192, 0.12);
+}
+
+/* Disabled State */
+
+.text-input:disabled {
+    background-color: #e5e2eb;
+    border-color: #d8d3e0;
+    color: #918b9c;
+    cursor: not-allowed;
+}
+
+/* Error State */
+
+.text-input--error,
+.text-input--error:hover:not(:disabled) {
+    border-color: #dc2626;
+}
+
+.text-input--error:focus {
+    border-color: #dc2626;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+.text-input-error {
+    font-size: 12px;
+    color: #dc2626;
+}
+
+
+/* Select - Base */
+
+.select {
+    appearance: none;
+    padding-right: 36px;
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b6478' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+}
+
+.select:invalid {
+    color: #918b9c;
+}
+
+.select option {
+    color: #241b35;
+    background-color: #ffffff;
+}
+
+.select:disabled {
+    cursor: not-allowed;
+}
+
+
+/* Status Badge - Base */
+
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+/* Neutral */
+
+.status-badge--neutral {
+    background-color: #e5e2eb;
+    color: #5f586d;
+}
+
+/* Info */
+
+.status-badge--info {
+    background-color: #eee5fa;
+    color: #7500c0;
+}
+
+/* Success */
+
+.status-badge--success {
+    background-color: #dcfce7;
+    color: #166534;
+}
+
+/* Warning */
+
+.status-badge--warning {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+
+/* Error */
+
+.status-badge--error {
+    background-color: #fee2e2;
+    color: #b91c1c;
+}
